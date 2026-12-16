@@ -1,0 +1,513 @@
+{
+  "raw_rows": 267183,
+  "clean_rows": 266432,
+  "steps": [
+    {
+      "title": "Extra spaces in titles",
+      "problem": "Titles have spaces at the start or end, and double spaces inside.",
+      "effect": "The same text looks different to the computer, so grouping and searching fail.",
+      "fix": "str.strip() and replace every run of spaces with one space.",
+      "rows": 40346,
+      "rows_before": 267183,
+      "rows_after": 267183,
+      "examples": [
+        [
+          " FSM  Köp. Anadolu -Avrupa  Yönü Yol Bakım Çalışması",
+          "FSM Köp. Anadolu -Avrupa Yönü Yol Bakım Çalışması"
+        ],
+        [
+          "Bayrampaşa Yıldırım-Otagar  Trafik kazası (hasarlı)",
+          "Bayrampaşa Yıldırım-Otagar Trafik kazası (hasarlı)"
+        ]
+      ]
+    },
+    {
+      "title": "Turkish İ and I in lower-case",
+      "problem": "Plain Python lower() turns 'İSTİKAMETİ' into 'i̇sti̇kameti̇' (each i gets a separate dot) and 'Ispartakule' into 'ispartakule' (Turkish needs 'ı'). pandas' new string type does it differently.",
+      "effect": "The same word gives different text depending on the tool, so searches like 'istikameti' miss rows.",
+      "fix": "A small tr_lower() helper replaces İ -> i and I -> ı before lower(). All text matching uses it.",
+      "rows": 32340,
+      "rows_before": 267183,
+      "rows_after": 267183,
+      "examples": [
+        [
+          "d100 şirinevler-i̇ncirli istikameti araç arızası",
+          "d100 şirinevler-incirli istikameti araç arızası"
+        ],
+        [
+          "d100 i̇ncirli-şirinevler yönü trafik kazası (zincirleme)",
+          "d100 incirli-şirinevler yönü trafik kazası (zincirleme)"
+        ]
+      ]
+    },
+    {
+      "title": "Placeholder text instead of missing values",
+      "problem": "Form defaults like 'Seçiniz' (Please select) and 'Bilgi yok' (No info) are stored as real categories.",
+      "effect": "They would appear as extra accident types in every chart.",
+      "fix": "Replace them with NaN, so they count as missing.",
+      "rows": 200,
+      "rows_before": 267183,
+      "rows_after": 267183,
+      "examples": [
+        [
+          "Bilgi yok",
+          "nan"
+        ],
+        [
+          "Bilgi yok",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Two date formats",
+      "problem": "Some times have milliseconds (12:30:00.610), some do not (12:30:00).",
+      "effect": "A strict parser fails on one of the formats.",
+      "fix": "pd.to_datetime(format='mixed') reads both.",
+      "rows": 189913,
+      "rows_before": 267183,
+      "rows_after": 267183,
+      "examples": [
+        [
+          "2017-09-06 22:34:00",
+          "parsed"
+        ],
+        [
+          "2013-02-12 15:12:43.000",
+          "parsed"
+        ]
+      ]
+    },
+    {
+      "title": "Duplicate announcements",
+      "problem": "The same announcement was entered twice: same title, started less than 60 seconds apart.",
+      "effect": "One accident would be counted two times.",
+      "fix": "Sort by title and time, use diff() inside each title, drop rows within 60 seconds of the previous one.",
+      "rows": 517,
+      "rows_before": 267183,
+      "rows_after": 266666,
+      "examples": [
+        [
+          "10.Yıl Cad-Topkapı Yönü sağ şerit Bakım-Onarım Çalışması",
+          "removed (second copy)"
+        ],
+        [
+          "10.Yıl Yedikule Yönü, sağ şerit araç arızası nedeni ile bölgedeki trafik yoğunlaşmaktadır.",
+          "removed (second copy)"
+        ]
+      ]
+    },
+    {
+      "title": "Rows that are not road traffic",
+      "problem": "Ferry timetable notices (İDO, Şehir Hatları) are mixed into the traffic data.",
+      "effect": "They are about the sea, not roads, and would add noise to road statistics.",
+      "fix": "Remove these two announcement types.",
+      "rows": 234,
+      "rows_before": 266666,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "Hızlı Feribot ve Dış Hat Deniz Otobüsleri İptal Seferler!",
+          "removed"
+        ],
+        [
+          "Arabalı Vapur Seferleri Sis nedeniyle iptal edilmiştir",
+          "removed"
+        ]
+      ]
+    },
+    {
+      "title": "Turkish category names and rare categories",
+      "problem": "Categories are in Turkish, and some appear only once ('Yeni Kamera': new camera).",
+      "effect": "English charts would be hard to read, and tiny categories make charts noisy.",
+      "fix": "map() to English names; categories with fewer than 50 rows become 'Other'.",
+      "rows": 17,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "Kontrollü Kapama (Protokol)",
+          "Other"
+        ],
+        [
+          "Kontrollü Kapama (Protokol)",
+          "Other"
+        ]
+      ]
+    },
+    {
+      "title": "Severity hidden inside a sentence",
+      "problem": "accident_type is a sentence: 'trafik kazası (yaralanmalı)'. The useful part is in brackets.",
+      "effect": "We cannot count injuries or deaths directly.",
+      "fix": "str.extract() takes the word in brackets, then map() to English: Damage only, Chain collision, Injury, Fatal.",
+      "rows": 127798,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "trafik kazası (hasarlı)",
+          "Damage only"
+        ],
+        [
+          "trafik kazası (hasarlı)",
+          "Damage only"
+        ]
+      ]
+    },
+    {
+      "title": "Title and severity disagree",
+      "problem": "In many accidents the dropdown says one severity and the title says another (mostly dropdown 'damage only', title 'injury').",
+      "effect": "Injuries would be under-counted.",
+      "fix": "Titles are updated when new information arrives, the dropdown is not. Keep the more severe of the two (rank: damage < chain < injury < fatal).",
+      "rows": 1539,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "nan",
+          "Chain collision"
+        ],
+        [
+          "nan",
+          "Damage only"
+        ]
+      ]
+    },
+    {
+      "title": "Closed lanes: -1 is a code, not a number",
+      "problem": "closed_lane = -1 appears 16,000+ times, almost only for breakdowns and news.",
+      "effect": "As a number, -1 would pull every average below zero.",
+      "fix": "-1 means 'not recorded', so it becomes NaN.",
+      "rows": 16541,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "-1",
+          "nan"
+        ],
+        [
+          "-1",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Closed lanes: empty is not zero",
+      "problem": "closed_lane is empty in 90,000+ rows, mostly breakdowns, closures and news.",
+      "effect": "The easy fix fillna(0) would say 'no lane was closed' for all of them, and the average lanes closed would drop a lot.",
+      "fix": "Empty stays NaN (we do not know). A written 0 stays 0: those are accidents and road works where the operator really chose 'no lane closed'.",
+      "rows": 92128,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "(empty)",
+          "NaN, not 0"
+        ],
+        [
+          "0 (accident)",
+          "0, a real zero"
+        ]
+      ]
+    },
+    {
+      "title": "Closed lanes: 5 means 'all lanes'",
+      "problem": "closed_lane = 5 goes with titles like 'Tüm şeritler trafiğe kapalı' (all lanes closed).",
+      "effect": "Roads have different widths, so '5 lanes' is not a real count.",
+      "fix": "Make a True/False column all_lanes_closed, and set the count to NaN.",
+      "rows": 4248,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "D100 Merter(yanyol)-İncirli Yönü Trafik kazası (hasarlı)",
+          "True"
+        ],
+        [
+          "D100 Çobançeşme-Sefaköy Yönü Trafik kazası (yaralanmalı)",
+          "True"
+        ]
+      ]
+    },
+    {
+      "title": "Negative durations",
+      "problem": "Some events end before they start.",
+      "effect": "Average clearance time would be wrong (one row is -364 days).",
+      "fix": "Duration = end - start. If it is negative, end time and duration become NaN. The row stays: the event did happen, we only do not know how long it took.",
+      "rows": 515,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": []
+    },
+    {
+      "title": "Impossible long durations",
+      "problem": "Some accidents 'last' for months (the longest: 943 days). The announcement was never closed.",
+      "effect": "One forgotten row can move the average clearance time by hours.",
+      "fix": "Limit depends on the type: accidents, breakdowns, fires and heavy traffic over 24 hours become NaN; planned works may last long, so their limit is 90 days.",
+      "rows": 293,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "603.4 days",
+          "nan"
+        ],
+        [
+          "190.9 days",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Automatic 30-minute closing",
+      "problem": "About half of all durations fall in a narrow window around 28-30 minutes, and a second peak sits near 89 minutes. The peak starts in 2015. Real accidents do not end on a timer: the system closes old announcements by itself.",
+      "effect": "The median duration would be '30 minutes', but that is the timer, not the clearance time.",
+      "fix": "Durations in the timer windows (27-30.5 and 87.5-90 minutes) get duration_auto_closed = True and their duration becomes NaN, so clearance-time charts use only real closings.",
+      "rows": 135102,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "29.4",
+          "nan"
+        ],
+        [
+          "89.7",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Intervention before the event",
+      "problem": "intervention_time is earlier than start_time in some rows. Also, in 91% of rows it equals end_time.",
+      "effect": "It looks like a response time, but it is not one.",
+      "fix": "Times before the start become NaN, and the column is not used as 'response time'.",
+      "rows": 537,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": []
+    },
+    {
+      "title": "One road, many spellings",
+      "problem": "The same road is written as TEM / Tem, D100 / D-100 / D 100 / E5, FSM / Fsm / Fatih Sultan.",
+      "effect": "One road would be split into several groups.",
+      "fix": "Regular expressions on the Turkish-lower-case text, and np.select() picks the first match.",
+      "rows": 213869,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "Tem Hasdal-Seyrantepe Yönü Trafik kazası (hasarlı)",
+          "TEM"
+        ],
+        [
+          "Tem Tekstilkent-Metris Yönü Trafik kazası (hasarlı)",
+          "TEM"
+        ]
+      ]
+    },
+    {
+      "title": "A bridge that changed its name",
+      "problem": "The Bosphorus Bridge ('Boğaziçi Köprüsü') was renamed '15 Temmuz Şehitler Köprüsü' in 2016. The old name stops in 2016 and the new one starts.",
+      "effect": "By name only, it looks like two bridges, each with half the history.",
+      "fix": "Both names map to one road: '15 Temmuz Bridge'.",
+      "rows": 1203,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "D-100 Boğaziçi Köpr. Avrupa-Asya geçişinde araç arızası",
+          "15 Temmuz Bridge"
+        ],
+        [
+          "Barbaros Bul.Balmumcu-Boğaziçi Köprüsü katılımı trafiğe kapatılmıştır!",
+          "15 Temmuz Bridge"
+        ]
+      ]
+    },
+    {
+      "title": "Direction and lane hidden in the text",
+      "problem": "'D100 İncirli-Şirinevler Yönü, sağ şerit trafik kazası' holds a from-place, a to-place and a lane.",
+      "effect": "We cannot filter by direction or lane.",
+      "fix": "str.extract() with regex: 'A - B Yönü / İstikameti' gives from/to, '(sağ|sol|orta) şerit' gives the lane.",
+      "rows": 246535,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "FSM Köp. Anadolu -Avrupa Yönü Yol Bakım Çalışması",
+          "Avrupa"
+        ],
+        [
+          "D100 Şirinevler-İncirli istikameti araç arızası",
+          "İncirli"
+        ]
+      ]
+    },
+    {
+      "title": "Coordinates with low precision",
+      "problem": "A few coordinates have only 1 or 2 decimals (41.0, 29.05).",
+      "effect": "2 decimals is about 1 km of error: the point can land in the sea.",
+      "fix": "Count decimals with str.split('.'); fewer than 3 decimals become NaN.",
+      "rows": 23,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "40.99",
+          "nan"
+        ],
+        [
+          "40.99",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Points outside Istanbul",
+      "problem": "Some points are in the sea or in other cities.",
+      "effect": "They would stretch the map and create fake hot spots.",
+      "fix": "Keep only points inside the Istanbul box (lat 40.80-41.60, lon 27.95-29.95); others become NaN. The row stays for time statistics.",
+      "rows": 18,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": [
+        [
+          "40.777483, 29.540022",
+          "nan"
+        ],
+        [
+          "40.768667, 29.848174",
+          "nan"
+        ]
+      ]
+    },
+    {
+      "title": "Default map pins",
+      "problem": "35 exact points repeat 300+ times. The operator picked the road's default pin, not the real place.",
+      "effect": "A hexbin map shows a fake hot spot at each default pin.",
+      "fix": "groupby on lat+lon with transform('size'); points used 300+ times get location_quality = 'default pin'. They still count for roads and times, but not on the map.",
+      "rows": 17138,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": []
+    },
+    {
+      "title": "Incomplete years",
+      "problem": "The data starts in February 2013 and stops in December 2026.",
+      "effect": "A yearly chart would show fake drops in 2013 and 2026.",
+      "fix": "Add full_year = True only for 2014-2025, and yearly charts use only those years.",
+      "rows": 31988,
+      "rows_before": 266432,
+      "rows_after": 266432,
+      "examples": []
+    }
+  ],
+  "raw_sample": [
+    {
+      "announcement_id": "32396",
+      "announcement_starting_datetime": "2013-02-12 14:29:39.940",
+      "announcement_ending_datetime": "2013-02-12 15:12:43.000",
+      "announcement_title": " FSM  Köp. Anadolu -Avrupa  Yönü Yol Bakım Çalışması",
+      "announcement_type_desc": "Bakım-Onarım Çalışması",
+      "intervention_datetime": "2013-02-12 15:12:43.000",
+      "accident_type": "",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "41.09228",
+      "longitude": "29.086496"
+    },
+    {
+      "announcement_id": "32764",
+      "announcement_starting_datetime": "2013-02-18 08:48:15.210",
+      "announcement_ending_datetime": "2013-02-18 10:37:24.000",
+      "announcement_title": "D100 Şirinevler-İncirli istikameti araç arızası",
+      "announcement_type_desc": "Yoğun Trafik",
+      "intervention_datetime": "2013-02-18 10:37:24.000",
+      "accident_type": "",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "40.991086",
+      "longitude": "28.851587"
+    },
+    {
+      "announcement_id": "33201",
+      "announcement_starting_datetime": "2013-02-25 10:33:39.770",
+      "announcement_ending_datetime": "2013-02-25 13:18:59.000",
+      "announcement_title": "TEM Çamlıca Gişeler - Kartal yönü yol bakım çalışması",
+      "announcement_type_desc": "Bakım-Onarım Çalışması",
+      "intervention_datetime": "2013-02-25 13:18:59.000",
+      "accident_type": "",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "40.997296",
+      "longitude": "29.135967"
+    },
+    {
+      "announcement_id": "33208",
+      "announcement_starting_datetime": "2013-02-25 11:43:14.270",
+      "announcement_ending_datetime": "2013-02-25 12:30:00.610",
+      "announcement_title": "D100 İncirli-Şirinevler Yönü Trafik kazası (zincirleme)",
+      "announcement_type_desc": "Kaza Bildirimi",
+      "intervention_datetime": "2013-02-25 12:30:00.610",
+      "accident_type": "Bilgi yok",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "40.996875",
+      "longitude": "28.869766"
+    },
+    {
+      "announcement_id": "33211",
+      "announcement_starting_datetime": "2013-02-25 12:07:50.580",
+      "announcement_ending_datetime": "2013-02-25 12:54:36.900",
+      "announcement_title": "D100 Mecidiyeköy-Çağlayan Yönü Araç Arızası",
+      "announcement_type_desc": "Yoğun Trafik",
+      "intervention_datetime": "2013-02-25 12:54:36.900",
+      "accident_type": "",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "41.066354",
+      "longitude": "29.001564"
+    },
+    {
+      "announcement_id": "33224",
+      "announcement_starting_datetime": "2013-02-25 15:11:49.030",
+      "announcement_ending_datetime": "2013-02-25 15:58:35.217",
+      "announcement_title": "D100 Acıbadem-Altunizade yönü kalan araç.",
+      "announcement_type_desc": "Yoğun Trafik",
+      "intervention_datetime": "2013-02-25 15:58:35.217",
+      "accident_type": "",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "41.015482",
+      "longitude": "29.056364"
+    },
+    {
+      "announcement_id": "33227",
+      "announcement_starting_datetime": "2013-02-25 15:16:35.803",
+      "announcement_ending_datetime": "2013-02-25 15:48:21.987",
+      "announcement_title": "Çapa-Aksaray Trafik kazası (hasarlı)",
+      "announcement_type_desc": "Kaza Bildirimi",
+      "intervention_datetime": "2013-02-25 15:48:21.987",
+      "accident_type": "Bilgi yok",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "41.014697",
+      "longitude": "28.934321"
+    },
+    {
+      "announcement_id": "33236",
+      "announcement_starting_datetime": "2013-02-25 15:58:12.143",
+      "announcement_ending_datetime": "2013-02-25 16:44:58.303",
+      "announcement_title": "D100 Haliç-Okmeydanı Yönü Trafik kazası (zincirleme)",
+      "announcement_type_desc": "Kaza Bildirimi",
+      "intervention_datetime": "2013-02-25 16:44:58.303",
+      "accident_type": "Bilgi yok",
+      "accident_description": "",
+      "closed_lane": "",
+      "latitude": "41.0516",
+      "longitude": "28.94932"
+    }
+  ]
+}
